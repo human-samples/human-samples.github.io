@@ -7,6 +7,12 @@
 
 ---
 
+## v1.2.1 · 2026-12-02 · 发版脚本修正
+
+- 修 `release.py` 读 `git status --porcelain` 时截掉路径首字符的问题（`scripts/…` 被读成 `cripts/…`）
+- Release 正文不再吞掉开头的列表符
+- 发布前先把 tag 推到远端、短 SHA 补成完整 SHA，避免 tag 与 release 对不上
+
 ## v1.2 · 2026-12-02 · 发版流程接入 Release
 
 - 新增 `CHANGELOG.md`：功能/板块级变化的唯一记录，一条 = 一个版本
