@@ -144,7 +144,7 @@ def parse_changelog():
         m = re.search(r"<!--\s*target:\s*([0-9a-f]{7,40})\s*-->", body)
         e["target"] = m.group(1) if m else "main"
         body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
-        e["body"] = body.strip().strip("- \n") or "（无明细）"
+        e["body"] = body.strip() or "（无明细）"
     return out
 
 
@@ -171,11 +171,11 @@ def classify_changes(base="HEAD"):
     # 已提交的差异
     diff = git("diff", "--name-only", f"{base_ref}..HEAD", check=False)
     changed |= {l.strip() for l in diff.splitlines() if l.strip()}
-    # 未提交（含未跟踪）
+    # 未提交（含未跟踪）。porcelain 格式固定前两列是状态，第三列起是路径
     for line in git("status", "--porcelain", check=False).splitlines():
         if not line.strip():
             continue
-        path = line[3:].strip()
+        path = line[2:].strip()
         if " -> " in path:                 # 重命名
             path = path.split(" -> ")[-1]
         changed.add(path.strip('"'))
@@ -261,11 +261,18 @@ def cmd_sync(args):
             print(f"[dry-run] 会发 {tag}（{sec['date']}）· {sec['title']}  → target {sec['target'][:7]}")
             print("  " + body.splitlines()[0][:80])
             continue
+        target = sec["target"]
+        if target != "main":
+            target = git("rev-parse", target)      # 补成完整 SHA，GitHub 不认短 SHA
+        # 先本地打 annotated tag 并推上去，再建 release，避免 tag 与 release 对不上
+        if not git("tag", "-l", tag, check=False).strip():
+            git("tag", "-a", tag, target, "-m", f"{tag} · {sec['title']}")
+        git("push", REMOTE, f"refs/tags/{tag}", check=False)
         rel = api("POST", "/releases", {
             "tag_name": tag,
             "name": name,
             "body": body,
-            "target_commitish": sec["target"],
+            "target_commitish": target,
             "draft": False,
             "prerelease": False,
         })
